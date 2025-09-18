@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PACS Utai – PACS Profile</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --brand:#2e7d32; --brand-25:#f5fbf6; --brand-50:#edf7ee; --brand-100:#dff1e2;
+    --text:#0f1f17; --muted:#5b6a62; --stroke:#e6e8eb; --bg:#f6fbf7; --card:#ffffff;
+    --accent:#1976d2; --warn:#ef6c00; --danger:#c62828; --amber:#ffa000; --violet:#6a4bc3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--text); font-family:Inter,Segoe UI,system-ui,Arial,sans-serif}
+  a{color:inherit; text-decoration:none}
+
+  /* App bar */
+  .appbar{position:sticky; top:0; z-index:50; color:#fff;
+    background:linear-gradient(100deg,#184d1c, #2e7d32 60%, #43a047)}
+  .appbar .row{display:flex; align-items:center; gap:12px; padding:12px 16px; flex-wrap:wrap}
+  .logo{height:40px; width:40px; border-radius:10px; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden}
+  .logo img{width:100%; height:100%; object-fit:contain}
+  .ttl{font-weight:900; letter-spacing:.2px}
+  .meta{opacity:.9; font-size:12px}
+  .grow{flex:1}
+  .nav{display:flex; gap:8px; flex-wrap:wrap}
+  .nav a{background:#ffffff1a; padding:8px 12px; border-radius:999px; border:1px solid #ffffff33; font-weight:700}
+  .nav a.active{background:#fff; color:#145a2a}
+  .icons{display:flex; gap:6px; align-items:center}
+  .iconbtn{position:relative; height:36px; width:36px; border-radius:10px;
+    border:1px solid #ffffff33; background:#ffffff22; display:grid; place-items:center; cursor:pointer}
+  .badge{position:absolute; top:-6px; right:-6px; background:#ffeb3b; color:#145a2a; border-radius:999px; font-size:10px; padding:1px 5px; font-weight:800}
+
+  /* Notification tray */
+  .tray{position:fixed; top:64px; right:16px; width:min(420px,95vw);
+    background:#fff; color:var(--text); border:1px solid var(--stroke);
+    border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.15); display:none; z-index:80}
+  .tray .hd{padding:10px 12px; border-bottom:1px solid var(--stroke); font-weight:800; color:#145a2a; display:flex; justify-content:space-between; align-items:center}
+  .tray .item{padding:10px 12px; border-bottom:1px dashed var(--stroke); display:flex; gap:8px; align-items:flex-start}
+  .tray .item:last-child{border-bottom:none}
+  .tray .tag{font-size:11px; background:var(--brand-100); color:#145a2a; padding:2px 8px; border-radius:999px; border:1px solid var(--stroke)}
+  .tray .close{margin-left:auto; cursor:pointer; color:#9aa8a1}
+
+  /* Layout & cards */
+  .wrap{padding:18px}
+  .grid{display:grid; grid-template-columns:repeat(12,1fr); gap:14px}
+  @media (max-width:1200px){ .grid{grid-template-columns:repeat(8,1fr)} }
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(6,1fr)} }
+  @media (max-width:768px){ .grid{grid-template-columns:repeat(1,1fr)} }
+  .span-12{grid-column:span 12} .span-8{grid-column:span 8} .span-7{grid-column:span 7}
+  .span-6{grid-column:span 6} .span-5{grid-column:span 5} .span-4{grid-column:span 4}
+
+  .card{
+    background:var(--card); border:1px solid var(--stroke); border-radius:16px;
+    box-shadow:0 4px 10px rgba(0,0,0,.05); overflow:hidden; display:flex; flex-direction:column;
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover{transform:translateY(-3px); box-shadow:0 10px 20px rgba(0,0,0,.07)}
+  .hd{padding:12px 14px; border-bottom:1px solid var(--stroke); color:#145a2a; font-weight:900; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--brand-50)}
+  .sub{font-weight:700; color:#374151; font-size:12px}
+  .bd{padding:12px 14px; position:relative}
+  .chart-wrap{width:100%; height:270px; position:relative}
+  canvas{max-width:100% !important; max-height:100% !important}
+  .pill{font-size:12px; padding:2px 8px; border:1px solid var(--stroke); border-radius:999px; background:var(--brand-25); color:#145a2a}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .btn{background:var(--brand); color:#fff; border:none; padding:10px 14px; border-radius:11px; font-weight:800; cursor:pointer}
+  .btn-ghost{background:#fff; color:#145a2a; border:1px solid var(--stroke); padding:10px 14px; border-radius:11px; font-weight:800; cursor:pointer}
+  .btn-red{background:var(--danger); color:#fff; border:none; padding:10px 14px; border-radius:11px; font-weight:800; cursor:pointer}
+  .hint{font-size:12px; color:#5b6a62}
+  .insights{font-size:14px; color:#334155; line-height:1.55}
+  .insights b{color:#145a2a}
+
+  /* Flip tiles */
+  .strip{display:grid; grid-template-columns:repeat(6,1fr); gap:12px}
+  @media (max-width:1020px){ .strip{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:640px){ .strip{grid-template-columns:repeat(2,1fr)} }
+  .tile{perspective:1000px}
+  .flip{position:relative; height:110px; transform-style:preserve-3d; transition:transform .5s}
+  .tile:hover .flip{transform:rotateY(180deg)}
+  .face{position:absolute; inset:0; background:#fff; border:1px solid var(--stroke); border-radius:14px; padding:12px; display:flex; gap:8px; align-items:center; justify-content:space-between; backface-visibility:hidden}
+  .back{transform:rotateY(180deg); background:var(--brand-25)}
+  .kv{display:flex; flex-direction:column}
+  .kv .label{font-size:12px; color:#536267}
+  .kv .value{font-size:22px; font-weight:900; color:#145a2a}
+  .delta{font-size:12px; font-weight:900}
+  .delta.pos{color:#1b5e20} .delta.neg{color:#c62828}
+
+  /* Tables */
+  table{width:100%; border-collapse:collapse; font-size:14px}
+  th,td{border-bottom:1px dashed var(--stroke); padding:8px 6px; text-align:left}
+  th{color:#145a2a; font-weight:800; background:var(--brand-50)}
+  tr:hover td{background:var(--brand-25)}
+
+  /* Chips */
+  .chip{display:inline-flex; gap:6px; align-items:center; background:var(--brand-50); border:1px solid var(--stroke); padding:4px 10px; border-radius:999px; font-size:12px}
+
+  /* Toast */
+  .toast{position:fixed; right:16px; bottom:16px; background:#145a2a; color:#fff; padding:10px 14px; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.2); display:none; z-index:95}
+</style>
+</head>
+<body>
+
+<!-- App bar -->
+<div class="appbar">
+  <div class="row">
+    <a class="logo" href="index.html" title="Go to Snapshot">
+      <img src="https://www.nabard.org/auth/writereaddata/ContentImgs/1303194734NABARD-ENG-logo-big.png" alt=""/>
+    </a>
+    <div>
+      <div class="ttl">PACS Utai — PACS Profile</div>
+      <div class="meta">Durg, Chhattisgarh • Established 1982</div>
+    </div>
+    <div class="grow"></div>
+    <nav class="nav">
+      <a href="index.html">🏠 Snapshot</a>
+      <a href="pacs.html" class="active">🏛️ PACS</a>
+      <a href="membership.html">👥 Membership</a>
+      <a href="loan.html">💳 Loan</a>
+      <a href="noncredit.html">🛒 Non-credit</a>
+      <a href="reporting.html">📤 Reporting</a>
+    </nav>
+    <div class="icons" style="position:relative">
+      <div class="iconbtn" title="Notifications" onclick="toggleTray()">🔔 <span id="bellBadge" class="badge" style="display:none"></span></div>
+      <div class="iconbtn" title="Logout" onclick="logout()">⎋</div>
+    </div>
+  </div>
+</div>
+
+<!-- Notification tray -->
+<div id="tray" class="tray" role="dialog" aria-live="polite">
+  <div class="hd">
+    <span>Notifications</span>
+    <button class="btn-ghost" onclick="clearNotifications()">Clear all</button>
+  </div>
+  <div id="trayItems"></div>
+  <div style="padding:10px 12px; font-size:12px; color:#5b6a62">Tip: tasks here are also visible in <b><a href="reporting.html">Reporting</a></b>.</div>
+</div>
+
+<div class="wrap">
+
+  <!-- Row 1: High level tiles -->
+  <div class="strip">
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">Year instituted</div><div class="value">1982</div></div>
+        <div class="delta">Peer median 1985</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">Years completed</div><div class="value">42</div></div>
+        <div class="delta pos">+3 vs peer</div>
+      </div>
+    </div></div>
+
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">Area of operations</div><div class="value">Durg</div></div>
+        <div class="delta">5 villages</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">Jurisdiction</div><div class="value">Utai GP & surrounding</div></div>
+        <div class="delta">CG-09</div>
+      </div>
+    </div></div>
+
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">Total land (ac)</div><div class="value">7,150</div></div>
+        <div class="delta">Cultivable 5,800</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">Peer avg land</div><div class="value">6,900</div></div>
+        <div class="delta pos">+4%</div>
+      </div>
+    </div></div>
+
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">PACS land owned</div><div class="value">2.5 ac</div></div>
+        <div class="delta">Godown 600 MT</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">Vacant land</div><div class="value">0.6 ac</div></div>
+        <div class="delta">Suggest:Milk Chiller</div>
+      </div>
+    </div></div>
+
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">Revenue FY24</div><div class="value">₹1.26 Cr</div></div>
+        <div class="delta">Profit ₹12L</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">FY23</div><div class="value">₹1.18 Cr</div></div>
+        <div class="delta pos">+7%</div>
+      </div>
+    </div></div>
+
+    <div class="tile"><div class="flip">
+      <div class="face">
+        <div class="kv"><div class="label">Audit rating</div><div class="value">A</div></div>
+        <div class="delta">Clean remarks</div>
+      </div>
+      <div class="face back">
+        <div class="kv"><div class="label">Peer avg</div><div class="value">A–</div></div>
+        <div class="delta pos">Above peer</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- General overview -->
+  <div class="grid" style="margin-top:14px">
+    <div class="card span-7">
+      <div class="hd">Foundational Information</div>
+      <div class="bd">
+        <table>
+          <tr><th style="width:220px">Field</th><th>Detail</th></tr>
+          <tr><td>Registered name</td><td>PACS Utai, Durg</td></tr>
+          <tr><td>Year instituted</td><td>1982</td></tr>
+          <tr><td>Registration no.</td><td>CG/UTI/82/019</td></tr>
+          <tr><td>Jurisdiction</td><td>Utai, Dhaba, Surgi, Somni, Karanja Bhillai</td></tr>
+          <tr><td>Bank linkage</td><td>Primary Coop Bank, Durg; NABARD refinance</td></tr>
+          <tr><td>Address</td><td>Main Road, Utai 491107, Durg, Chhattisgarh</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card span-5">
+      <div class="hd">Leadership</div>
+      <div class="bd">
+        <table>
+          <tr><th style="width:170px">Role</th><th>Details</th></tr>
+          <tr><td>CEO / Sachiv</td><td>Mr. Girdhar Soni • +91-77100 11122 • sachiv.utai@pacs.in</td></tr>
+          <tr><td>Chairman</td><td>Mr. R. Verma • +91-77100 22233</td></tr>
+          <tr><td>Vice-Chairman</td><td>Ms. S. Patel • +91-77100 33344</td></tr>
+          <tr><td>Board Members</td><td>9 (farmer-elected) — finance, audit, inputs, credit, infra committees</td></tr>
+          <tr><td>Staff strength</td><td>11 (3 clerks, 5 field, 1 accountant, 2 operations)</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agricultural overview -->
+  <div class="grid">
+    <div class="card span-12">
+      <div class="hd">Agricultural Overview <span class="sub">District • Villages • Land • Landowning farmers • Contacts</span></div>
+      <div class="bd">
+        <div class="toolbar">
+          <span class="chip">District: <b>Durg</b></span>
+          <span class="chip"># Villages: <b>5</b></span>
+          <button class="btn-ghost" onclick="downloadVillages()">Download CSV</button>
+        </div>
+        <div style="overflow:auto; margin-top:8px">
+          <table id="villTable">
+            <tr>
+              <th>Village</th><th>Population</th><th>Total land (ac)</th><th>Cultivable (ac)</th>
+              <th>Landowning farmers</th><th>Panchayat head</th><th>Contact</th>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <div class="hd">Land Classification by Village <span class="sub">Cultivable vs Other</span></div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="landChart"></canvas></div>
+        <div class="insights">• Overall cultivable share: <b>5,800 / 7,150 ac (81%)</b>. Target barren/other conversion where feasible.</div>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <div class="hd">Farmer Type Split <span class="sub">Operational Holdings — Marginal → Large</span></div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="farmerTypeChart"></canvas></div>
+        <div class="insights">• Majority are <b>Marginal/Small (81%)</b> out of <b>2,940</b> landowning farmers (est.). Calibrate ticket sizes accordingly.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crops & Allied -->
+  <div class="grid">
+    <div class="card span-6">
+      <div class="hd">Kharif — Top Crops by Acreage</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="kharifChart"></canvas></div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadCrops('kharif')">Download CSV</button>
+        </div>
+      </div>
+    </div>
+    <div class="card span-6">
+      <div class="hd">Rabi — Top Crops by Acreage</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="rabiChart"></canvas></div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadCrops('rabi')">Download CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <div class="hd">Crop Calendar (Sowing → Harvest)</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="calendarChart"></canvas></div>
+        <div class="insights">• Paddy sowing peaks <b>June–July</b>; Wheat sowing <b>Nov</b>. Use for disbursement/collection alignment.</div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadCalendar()">Download calendar CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <div class="hd">Allied Sectors — # Farmers</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="alliedChart"></canvas></div>
+        <div class="insights">• Dairy is the strongest allied activity; consider credit + input tie-ins (fodder, chiller maintenance).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Infrastructure & Peer -->
+  <div class="grid">
+    <div class="card span-6">
+      <div class="hd">Infrastructure & Assets</div>
+      <div class="bd">
+        <table>
+          <tr><th style="width:220px">Item</th><th>Detail</th></tr>
+          <tr><td>Land owned by PACS</td><td>2.5 acres (0.6 ac vacant)</td></tr>
+          <tr><td>Storage</td><td>600 MT godown (PUCCA), 120 MT additional leased</td></tr>
+          <tr><td>Equipment</td><td>2 tractors, 1 seed cleaner, 1 milk chiller, 1 weighbridge</td></tr>
+          <tr><td>IT/Payment</td><td>6 computers, 3 PoS, Aadhar-enabled payments</td></tr>
+          <tr><td>Shops/Services</td><td>Input shop, custom hiring center, CSC kiosk</td></tr>
+          <tr><td>Workforce</td><td>11 staff (5 field, 3 clerical, 1 accounts, 2 ops)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card span-6">
+      <div class="hd">Peer Benchmarking — Key KPIs</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="peerChart"></canvas></div>
+        <div class="insights">• Profit margin <b>8%</b> vs peer avg <b>10%</b>. Focus on non-credit income & OPEX control.</div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadPeer()">Download peer report</button>
+          <a class="btn" href="membership.html" title="This use-case belongs in Membership">Coverage & Reach →</a>
+        </div>
+        <div class="hint" style="margin-top:6px">Coverage & Reach (farmer/HH enrollment) is available in <b>Membership</b>.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compliance & Financials -->
+  <div class="grid">
+    <div class="card span-6">
+      <div class="hd">Compliance — Balance Sheet (₹ Cr)</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="bsChart"></canvas></div>
+        <div class="insights">• Assets growing steadily; fixed assets upgraded in FY23 with godown repairs.</div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadBS()">Download 5-yr Balance Sheet</button>
+        </div>
+      </div>
+    </div>
+    <div class="card span-6">
+      <div class="hd">Compliance — Income Statement (₹ Cr)</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="isChart"></canvas></div>
+        <div class="insights">• Non-credit income ~<b>25%</b>. Net margin ~<b>8%</b> in FY24.</div>
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="downloadIS()">Download 5-yr Income Statement</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card span-12">
+      <div class="hd">Financial Overview — Revenue & Profit (Last 5 Years)</div>
+      <div class="bd">
+        <div class="chart-wrap"><canvas id="revProfChart"></canvas></div>
+        <div class="insights">• Revenue CAGR ≈ <b>7.9%</b> (FY20→FY24). Profit improved with recoveries & input margins.</div>
+      </div>
+    </div>
+
+    <div class="card span-12">
+      <div class="hd">Audit — Rating & Observations</div>
+      <div class="bd">
+        <table>
+          <tr><th style="width:220px">Item</th><th>Detail</th></tr>
+          <tr><td>Audit rating (FY24)</td><td>A (Clean)</td></tr>
+          <tr><td>Key observations</td><td>1) Document storage digitization underway. 2) Recommend provisioning policy refresh. 3) Fixed-asset register updated; physical verification done.</td></tr>
+          <tr><td>Regulatory filings</td><td>On time; AGM held 30-Sep-2024.</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* ================== Helpers & Notifications ================== */
+function logout(){ localStorage.removeItem('pacs_auth'); window.location.href='./index.html'; }
+function getLS(k,def){ try{return JSON.parse(localStorage.getItem(k)) ?? def;}catch(e){return def;} }
+function setLS(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+function renderTray(){
+  const items=getLS('pacs_notifications',[]);
+  const box=document.getElementById('trayItems'); box.innerHTML='';
+  const badge=document.getElementById('bellBadge'); badge.style.display=items.length?'inline-block':'none'; badge.textContent=items.length;
+  if(!items.length){ box.innerHTML='<div class="item"><span class="tag">Info</span><div>No notifications.</div></div>'; return; }
+  items.forEach(it=>{
+    const div=document.createElement('div'); div.className='item';
+    div.innerHTML=`<span class="tag">${it.tag||'Info'}</span>
+      <div><b>${it.title||'Update'}</b><div class="hint">${it.detail||''}</div></div>
+      <span class="close" title="Dismiss" onclick="dismissNotif(${it.id})">✕</span>`;
+    box.appendChild(div);
+  });
+}
+function toggleTray(){ const t=document.getElementById('tray'); t.style.display=t.style.display==='block'?'none':'block'; }
+function dismissNotif(id){ const items=getLS('pacs_notifications', []).filter(x=>x.id!==id); setLS('pacs_notifications', items); renderTray(); }
+function clearNotifications(){ setLS('pacs_notifications', []); renderTray(); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1600); }
+
+/* ================== Demo Data (consistent with other pages) ================== */
+const villages = ['Utai','Dhaba','Surgi','Somni','Karanja Bhillai'];
+const population = [7600,5200,4400,3800,3500];                   // totals 24,500
+const totalLand = [2100,1650,1400,1200,800];                     // totals 7,150 ac
+const cultivable = [1700,1350,1120,960,670];                     // totals 5,800 ac
+const landowningFarmers = [920,620,560,480,360];                 // consistent with "eligible farmers" counts
+
+// Farmer type split (sum = 2,940 landowning farmers)
+const farmerTypes = ['Marginal','Small','Semi-Medium','Medium','Large'];
+const farmerTypeCounts = [1500,900,360,140,40];
+
+// Kharif / Rabi — top crops (acreage totals)
+const kharif = { labels:['Paddy','Maize','Soybean','Arhar','Groundnut','Others'], acres:[2600,340,280,220,160,200] };
+const rabi   = { labels:['Wheat','Gram','Mustard','Linseed','Vegetables','Others'], acres:[2100,420,260,120,180,140] };
+
+// Allied sectors (# farmers)
+const allied = { labels:['Dairy','Animal Husbandry','Fisheries','Other Allied'], counts:[860,460,120,90] };
+
+// Peer benchmarking KPIs
+const kpis = ['Profit margin %','ROA %','OPEX ratio %','Recovery rate %'];
+const our  = [8,5.0,18,92];
+const peer = [10,5.8,16,94];
+
+// 5-yr financials (₹ Cr)
+const years = ['FY20','FY21','FY22','FY23','FY24'];
+const revenueCr = [0.92,1.05,1.12,1.18,1.26];
+const profitCr  = [0.06,0.08,0.10,0.11,0.12];
+
+// Balance sheet (₹ Cr)
+const bsAssets   = [2.10,2.26,2.34,2.58,2.70];
+const bsLiabsEq  = [2.10,2.26,2.34,2.58,2.70]; // match (for stacked)
+
+// Income statement split (₹ Cr)
+const creditIncome   = [0.55,0.60,0.63,0.66,0.72];
+const nonCreditInc   = [0.20,0.26,0.28,0.31,0.34];
+const operatingExp   = [0.58,0.63,0.66,0.69,0.74];
+
+// Simple crop calendar (months index 1–12)
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// encode sowing/harvest intensity (0/1)
+const cal = {
+  Paddy:   [0,0,0,0,1,1,1,1,0,0,0,1],   // sow Jun–Jul; harvest Dec
+  Wheat:   [0,0,0,0,0,0,0,0,0,1,1,0],   // sow Nov; harvest Mar(approx) -> keep light
+  Gram:    [0,0,0,0,0,0,0,0,0,1,1,0],
+  Maize:   [0,0,0,1,1,1,0,0,0,0,0,0]
+};
+
+/* ================== Table Render ================== */
+(function renderVillageTable(){
+  const body = document.getElementById('villTable');
+  villages.forEach((v,i)=>{
+    const head = [
+      'Sarpanch: Mr. ' + (['Sharma','Tandon','Patel','Kashyap','Yadav'][i]),
+      'Mo: +91-77' + (1000+i*137)
+    ].join(' • ');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v}</td>
+      <td>${population[i].toLocaleString('en-IN')}</td>
+      <td>${totalLand[i].toLocaleString('en-IN')}</td>
+      <td>${cultivable[i].toLocaleString('en-IN')}</td>
+      <td>${landowningFarmers[i].toLocaleString('en-IN')}</td>
+      <td>${head.split(' • ')[0]}</td>
+      <td>${head.split(' • ')[1]}</td>`;
+    body.appendChild(tr);
+  });
+})();
+
+/* ================== Charts setup ================== */
+const ctx = id => document.getElementById(id).getContext('2d');
+Chart.defaults.font.family = 'Inter,Arial,system-ui';
+Chart.defaults.plugins.tooltip.cornerRadius = 8;
+Chart.defaults.plugins.tooltip.padding = 10;
+const roundedTooltips = { plugins:{ legend:{position:'top'} }, responsive:true, maintainAspectRatio:false };
+
+// Land classification: stacked cultivable vs other
+new Chart(ctx('landChart'), {
+  type:'bar',
+  data:{
+    labels:villages,
+    datasets:[
+      {label:'Cultivable (ac)', data:cultivable, backgroundColor:'#43a047'},
+      {label:'Other (ac)', data: totalLand.map((t,i)=>t - cultivable[i]), backgroundColor:'#c62828'}
+    ]
+  },
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true, title:{display:true, text:'Acres'}}, x:{title:{display:true, text:'Village'}}}}
+});
+
+// Farmer type split
+new Chart(ctx('farmerTypeChart'), {
+  type:'bar',
+  data:{labels:farmerTypes, datasets:[{label:'# Farmers', data:farmerTypeCounts, backgroundColor:'#1976d2'}]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}}
+});
+
+// Crops
+new Chart(ctx('kharifChart'), {
+  type:'bar',
+  data:{labels:kharif.labels, datasets:[{label:'Acres', data:kharif.acres, backgroundColor:'#2e7d32'}]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}}
+});
+new Chart(ctx('rabiChart'), {
+  type:'bar',
+  data:{labels:rabi.labels, datasets:[{label:'Acres', data:rabi.acres, backgroundColor:'#6a4bc3'}]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}}
+});
+
+// Allied sectors
+new Chart(ctx('alliedChart'), {
+  type:'bar',
+  data:{labels:allied.labels, datasets:[{label:'# Farmers', data:allied.counts, backgroundColor:'#ffb300'}]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}}
+});
+
+// Simple calendar heat (stacked columns showing #active crops per month)
+const activePerMonth = months.map((_,m)=> Object.values(cal).reduce((sum,row)=> sum + (row[m]||0), 0));
+new Chart(ctx('calendarChart'), {
+  type:'bar',
+  data:{labels:months, datasets:[{label:'# Active crops', data:activePerMonth, backgroundColor:'#1565c0'}]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true, suggestedMax:4}}}
+});
+
+// Peer benchmarking
+new Chart(ctx('peerChart'), {
+  type:'bar',
+  data:{labels:kpis, datasets:[
+    {label:'PACS Utai', data:our, backgroundColor:'#2e7d32'},
+    {label:'Peer Avg', data:peer, backgroundColor:'#9aa8a1'}
+  ]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}}
+});
+
+// Balance sheet (stack assets vs liabs-equity to show parity)
+new Chart(ctx('bsChart'), {
+  type:'line',
+  data:{labels:years, datasets:[
+    {label:'Assets', data:bsAssets, borderColor:'#2e7d32', tension:.35},
+    {label:'Liabilities+Equity', data:bsLiabsEq, borderColor:'#c62828', tension:.35}
+  ]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:false}}, plugins:{legend:{position:'top'}}}
+});
+
+// Income statement split
+new Chart(ctx('isChart'), {
+  type:'bar',
+  data:{labels:years, datasets:[
+    {label:'Credit income', data:creditIncome, backgroundColor:'#2e7d32'},
+    {label:'Non-credit income', data:nonCreditInc, backgroundColor:'#43a047'},
+    {label:'Operating expenses', data:operatingExp, backgroundColor:'#c62828'}
+  ]},
+  options:{...roundedTooltips, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}
+});
+
+// Revenue & Profit trend
+new Chart(ctx('revProfChart'), {
+  type:'line',
+  data:{labels:years, datasets:[
+    {label:'Revenue (₹ Cr)', data:revenueCr, borderColor:'#1976d2', tension:.35},
+    {label:'Profit (₹ Cr)', data:profitCr, borderColor:'#ffb300', tension:.35}
+  ]},
+  options:{...roundedTooltips}
+});
+
+/* ================== CSV Downloads ================== */
+function downloadCSV(filename, rows){
+  const processRow = row => row.map(v=>`"${(v??'').toString().replace(/"/g,'""')}"`).join(',');
+  const csv = rows.map(processRow).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadVillages(){
+  const rows = [['Village','Population','Total land (ac)','Cultivable (ac)','Landowning farmers','Panchayat head','Contact']];
+  villages.forEach((v,i)=>{
+    rows.push([v, population[i], totalLand[i], cultivable[i], landowningFarmers[i],
+      'Sarpanch: ' + (['Sharma','Tandon','Patel','Kashyap','Yadav'][i]),
+      '+91-77' + (1000+i*137)]);
+  });
+  downloadCSV('pacs_villages.csv', rows);
+}
+function downloadCrops(season){
+  const obj = season==='kharif'? kharif : rabi;
+  const rows = [['Crop','Acres']];
+  obj.labels.forEach((l,i)=> rows.push([l, obj.acres[i]]));
+  downloadCSV(`pacs_${season}_crops.csv`, rows);
+}
+function downloadCalendar(){
+  const rows = [['Month','Active crops count']];
+  months.forEach((m,i)=> rows.push([m, activePerMonth[i]]));
+  downloadCSV('pacs_crop_calendar.csv', rows);
+}
+function downloadPeer(){
+  const rows = [['KPI','PACS Utai','Peer Avg']];
+  kpis.forEach((k,i)=> rows.push([k, our[i], peer[i]]));
+  downloadCSV('pacs_peer_kpis.csv', rows);
+}
+function downloadBS(){
+  const rows = [['Year','Assets (Cr)','Liabilities+Equity (Cr)']];
+  years.forEach((y,i)=> rows.push([y, bsAssets[i], bsLiabsEq[i]]));
+  downloadCSV('pacs_balance_sheet.csv', rows);
+}
+function downloadIS(){
+  const rows = [['Year','Credit income (Cr)','Non-credit income (Cr)','Operating expenses (Cr)']];
+  years.forEach((y,i)=> rows.push([y, creditIncome[i], nonCreditInc[i], operatingExp[i]]));
+  downloadCSV('pacs_income_statement.csv', rows);
+}
+
+/* ================== Boot ================== */
+renderTray();
+</script>
+</body>
+</html>
